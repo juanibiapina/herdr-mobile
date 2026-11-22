@@ -94,7 +94,7 @@ export default class Worktree extends View {
         this.error = r.err || "git worktree remove failed";
         return cx.notify();
       }
-      this.done(() => run("space.close", { id: this.s.id, confirmed: true }));
+      this.done(() => run("space.close", { id: this.s.id }));
     });
   }
 

@@ -10,7 +10,6 @@ import type { Target } from "../hc/fleet";
 import { presize } from "../terminal/presize";
 import { fleetData, KNOWN_AGENTS } from "./data";
 import { selectTab } from "./nav";
-import { openOverlay } from "./overlays";
 
 let screens = 0;
 
@@ -25,7 +24,6 @@ export const commandContext: CommandContext = {
     settings: () => router.push("/settings"),
     machines: () => router.push("/machines"),
   },
-  confirm: (title, detail, command) => openOverlay({ id: `confirm${Date.now()}`, mod: "confirm", kind: "dialog", title: null, props: { title, detail, command } }),
   clipboard: async (text) => void (await Clipboard.setStringAsync(text)),
   presize,
   definition: definitionCommands,

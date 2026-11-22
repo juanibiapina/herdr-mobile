@@ -16,7 +16,6 @@ const env = { XDG_STATE_HOME: join(scratch, "state"), XDG_RUNTIME_DIR: join(scra
 const M: MachineConfig = { id: "c", name: "c", host: "hmcmd", port: 22, user: "me" };
 let fleet: Fleet;
 let machine: string;
-const confirmed: unknown[] = [];
 
 function until<T>(check: () => T | undefined | false, ms = 15_000): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -37,7 +36,6 @@ const ctx = (): CommandContext => ({
   fleet,
   data,
   nav: { openScreen() {}, back() {}, selectTab() {}, showTerminal() {}, settings() {}, machines() {} },
-  confirm: (...a) => void confirmed.push(a),
   clipboard: async () => {},
   presize: async () => {},
   definition: { switchLayout: async () => {}, cloneLayout: async () => "", cloneMod: async () => "", resetLayout: async () => {}, reload: async () => {} },
@@ -96,12 +94,10 @@ test("closing a terminal removes its pane, its empty tab, and its empty space", 
   expect((await doc()).spaces.find((x: any) => x.id === a.space)).toBeUndefined();
 }, 30_000);
 
-test("space.close asks first, then ends its terminals", async () => {
+test("space.close ends its terminals", async () => {
   const a: any = await runCommand(ctx(), "space.new", { machine, folder: "/tmp", argv: ["cat"] });
   await until(() => data().spaces.find((x) => x.id === a.space));
   await runCommand(ctx(), "space.close", { id: a.space });
-  expect(confirmed.at(-1)).toEqual([expect.stringContaining("Close"), expect.any(String), { name: "space.close", args: { id: a.space, confirmed: true } }]);
-  await runCommand(ctx(), "space.close", { id: a.space, confirmed: true });
   await until(() => fleet.snapshot().sessions.find((x) => x.key === a.terminal)?.terminal.state === "finished");
   await until(() => !data().spaces.find((x) => x.id === a.space));
 }, 30_000);

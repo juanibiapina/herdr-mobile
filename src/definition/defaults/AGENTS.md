@@ -266,8 +266,7 @@ the valid ones. Terminals are named by their `address`.
   space with one tab: a shell, or `argv` like `["pi"]`, in `folder`, default
   that machine's home; returns `{ space, tab, terminal }`),
   `tab.new {space, name?, folder?, argv?}` (returns `{ tab, terminal }`),
-  `space.close {id, confirmed?}` and `tab.close {id, confirmed?}` (end their
-  terminals; they ask the person first unless `confirmed`),
+  `space.close {id}` and `tab.close {id}` (end their terminals),
   `space.rename {id, name}`, `tab.rename {id, name}` (`""`: unnamed again),
   `space.move {id, index}`, `tab.move {id, index}` (1 is first).
 - Terminals: `terminal.send {terminal, text}` (paste and press Enter),
@@ -287,8 +286,8 @@ and agents (`hc --help`).
 search and +), `agents` (priority or grouped, pins, sub-agents, the
 `agents.needs` badge), `space` (a space's tabs, opened with screen.open),
 `new-menu` (a terminal or an agent, a space, a worktree), `menu` (what you
-can do to a space, a tab or an agent), `prompt` and `confirm` (dialogs that
-run a command), `picker` (search), `worktree`, `changes` (git changes, a
+can do to a space, a tab or an agent), `prompt` (a dialog that runs a
+command), `picker` (search), `worktree`, `changes` (git changes, a
 diff, commit), `toast` (how `notify` looks). Read them before writing
 something similar, and copy them to change them.
 

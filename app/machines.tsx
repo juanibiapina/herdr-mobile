@@ -1,6 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { fleet, setMachines, useFleet, useMachines } from "../src/fleet-store";
 import type { MachineConfig } from "../src/hc/fleet";
 import { phonePublicKey } from "../src/ssh/ssh-transport";
@@ -24,11 +24,7 @@ export default function Machines() {
     phonePublicKey().then(setPublicKey, (e) => setPublicKey(`Could not create a key: ${e.message}`));
   }, []);
 
-  const remove = (m: MachineConfig) =>
-    Alert.alert(`Remove ${m.name}?`, "Its terminals keep running there.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: () => void setMachines(machines.filter((x) => x.id !== m.id)) },
-    ]);
+  const remove = (m: MachineConfig) => void setMachines(machines.filter((x) => x.id !== m.id));
 
   const trustNewKey = async (m: MachineConfig) => {
     await hostKeys.forget(`${m.host}:${m.port}`);

@@ -19,7 +19,6 @@ export type CommandContext = {
     settings(): void;
     machines(): void;
   };
-  confirm(title: string, detail: string, command: { name: string; args: Record<string, unknown> }): void;
   clipboard(text: string): Promise<void>;
   /** Sizes a new terminal to the phone before anything draws it. */
   presize(terminal: string): Promise<void>;
@@ -133,10 +132,9 @@ export const COMMANDS: Command[] = [
   {
     name: "space.close",
     args: { id: "required", confirmed: "optional" },
-    doc: "Close a space and end its terminals (asks first unless confirmed).",
+    doc: "Close a space and end its terminals.",
     async run(c, a) {
       const s = spaceOf(c, a.id);
-      if (!a.confirmed) return c.confirm(`Close ${s.name}?`, "Its terminals and agents end.", { name: "space.close", args: { id: a.id, confirmed: true } });
       const keys = c.data().terminals.filter((t) => t.space === s.id).map((t) => t.address);
       await endTerminals(c, keys);
       await editDoc(docOf(c, targetOf(c, s.machine)), (doc) => removeSpace(doc, s.id));
@@ -145,11 +143,10 @@ export const COMMANDS: Command[] = [
   {
     name: "tab.close",
     args: { id: "required", confirmed: "optional" },
-    doc: "Close a tab and end its terminals (asks first unless confirmed); a space's last tab closes the space.",
+    doc: "Close a tab and end its terminals; a space's last tab closes the space.",
     async run(c, a) {
       const s = c.data().spaces.find((x) => x.tabs.some((t) => t.id === a.id));
       if (!s) throw new Error(`no tab ${a.id}`);
-      if (!a.confirmed) return c.confirm("Close this tab?", "Its terminals and agents end.", { name: "tab.close", args: { id: a.id, confirmed: true } });
       const keys = c.data().terminals.filter((t) => t.tab === a.id).map((t) => t.address);
       await endTerminals(c, keys);
       await editDoc(docOf(c, targetOf(c, s.machine)), (doc) => removeTab(doc, a.id));
