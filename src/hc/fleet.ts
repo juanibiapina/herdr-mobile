@@ -117,12 +117,11 @@ class Link {
     try {
       conn = await HcConnection.open(await this.open(this.config));
       if (this.stopped) return conn.close();
-      const mine = conn;
       this.conn = conn;
       this.core = conn.hello.core;
       // Until the attempt ends, a failure is its own to report, once.
       conn.onClose((reason) => {
-        if (this.conn === mine && this.state === "connected") this.lost(reason);
+        if (this.conn === conn && this.state === "connected") this.lost(reason);
       });
       // Subscribe before reading, so nothing falls between the two.
       const sub = await conn.subscribe(

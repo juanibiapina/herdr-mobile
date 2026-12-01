@@ -178,10 +178,13 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
     else if (msg.type === "size") {
       const prev = fitRef.current;
       if (prev && prev.cols === msg.cols && prev.rows === msg.rows) return;
-      fitRef.current = { cols: msg.cols, rows: msg.rows };
-      setFitSize(fitRef.current);
-      if (mode === "fit") rememberFitSize({ cols: msg.cols, rows: msg.rows });
-      if (mode === "fit") stream.current?.resize(msg.cols, msg.rows);
+      const next = { cols: msg.cols, rows: msg.rows };
+      fitRef.current = next;
+      setFitSize(next);
+      if (mode === "fit") {
+        rememberFitSize(next);
+        stream.current?.resize(next.cols, next.rows);
+      }
     }
   };
 
