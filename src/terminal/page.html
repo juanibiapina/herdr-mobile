@@ -251,10 +251,8 @@
       el.style.transform = "";
       el.style.width = "";
       fit.fit();
-      if (term.cols !== size.cols || term.rows !== size.rows) {
-        size = { cols: term.cols, rows: term.rows };
-        post({ type: "size", cols: term.cols, rows: term.rows });
-      }
+      // Always: the app attaches only once it knows the fit, even when hc already has it.
+      post({ type: "size", cols: term.cols, rows: term.rows });
     } else {
       term.resize(size.cols, size.rows);
       scaleToWidth();

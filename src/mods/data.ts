@@ -207,7 +207,10 @@ export function fleetData({ snapshot, targets, definitionLink }: DataInput): Fle
     for (const m of l.machines) {
       if (seen.has(m.id) || m.temporary) continue;
       seen.add(m.id);
-      machines.push({ name: label.get(m.id) ?? (m.host || m.name), state: m.state === "connected" ? "connected" : "offline", error: m.state === "connected" ? null : m.state, definition: false });
+      // What the link last listed holds only while the link itself is up.
+      const name = label.get(m.id) ?? (m.host || m.name);
+      if (l.state !== "connected") machines.push({ name, state: l.state, error: null, definition: false });
+      else machines.push({ name, state: m.state === "connected" ? "connected" : "offline", error: m.state === "connected" ? null : m.state, definition: false });
     }
   }
 

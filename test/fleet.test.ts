@@ -160,11 +160,24 @@ test("a line that went silent while the phone slept is noticed and replaced", as
   fleet.setMachines([B]);
   await until(() => fleet.snapshot().links[0].state === "connected");
   expect(opened).toBe(1);
+  const target = fleet.targets()[0];
+  const key = await fleet.run(target, { argv: ["cat"], name: "through-a-drop" });
+  await until(() => fleet.snapshot().sessions.some((s) => s.key === key));
 
   blackHole = true;
   fleet.probe();
   await until(() => fleet.snapshot().links[0].state !== "connected", 8000);
+
+  // While it reconnects, the phone still shows what it knew, and calls fail plainly.
+  expect(fleet.snapshot().sessions.some((s) => s.key === key)).toBe(true);
+  expect(fleet.targets().map((t) => t.coreId)).toContain(target.coreId);
+  await expect(fleet.call(target, "server.status", {})).rejects.toThrow(/not connected/);
+
+  // However many callers ask at once, one attempt.
   blackHole = false;
+  fleet.reconnect();
+  fleet.reconnect();
+  fleet.probe();
   await until(() => fleet.snapshot().links[0].state === "connected", 8000);
   expect(opened).toBe(2);
 }, 30_000);

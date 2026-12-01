@@ -40,6 +40,9 @@ export type TerminalHandle = {
 export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalView({ conn, address, cols, rows, pid, mode, fontSize, onTap, onSwipeBack }, ref) {
   const web = useRef<WebView>(null);
   const [ready, setReady] = useState(false);
+  // A new WebView after the OS kills its renderer; a new attach when the fit changed during one.
+  const [webKey, setWebKey] = useState(0);
+  const [attempt, setAttempt] = useState(0);
   const [fitSize, setFitSize] = useState<{ cols: number; rows: number } | null>(null);
   const fitRef = useRef(fitSize);
   fitRef.current = fitSize;
@@ -83,16 +86,17 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
     if (!timer.current) timer.current = setTimeout(flush, 16);
   };
 
+  // Font before mode: the page's first fit then uses the font size, and sends one size.
+  useEffect(() => {
+    if (ready) post({ type: "font", size: fontSize });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, fontSize]);
+
   useEffect(() => {
     if (!ready) return;
     post({ type: "mode", mode: mode === "fit" ? "fit" : "view", cols, rows });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, mode]);
-
-  useEffect(() => {
-    if (ready) post({ type: "font", size: fontSize });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, fontSize]);
 
   useEffect(() => {
     if (mode !== "full") return;
@@ -131,8 +135,13 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
       .then(
         (s) => {
           mine = s;
-          if (cancelled) s.close();
-          else stream.current = s;
+          if (cancelled) return s.close();
+          const now = fitRef.current;
+          // The first paint used the attach size: when the fit changed meanwhile, attach again.
+          if (mode === "fit" && now && (now.cols !== size.cols || now.rows !== size.rows)) {
+            cancelled = true;
+            setAttempt((n) => n + 1);
+          } else stream.current = s;
         },
         (e) => !cancelled && setEnded(e.message),
       );
@@ -142,7 +151,12 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
       stream.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, conn, address, mode, haveFit, pid]);
+  }, [ready, conn, address, mode, haveFit, pid, attempt]);
+
+  const rendererGone = () => {
+    setReady(false);
+    setWebKey((k) => k + 1);
+  };
 
   const onMessage = (raw: string) => {
     const msg = JSON.parse(raw);
@@ -152,12 +166,20 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
       appCursor.current = !!msg.appCursor;
       bracketed.current = !!msg.bracketedPaste;
     }
-    else if (msg.type === "tap") onTap?.();
+    else if (msg.type === "tap") {
+      // Like a click on desktop: the phone sets the size again.
+      const fit = fitRef.current;
+      if (mode === "fit" && fit) stream.current?.resize(fit.cols, fit.rows);
+      onTap?.();
+    }
     else if (msg.type === "link") Linking.openURL(msg.url).catch(() => {});
     else if (msg.type === "back") onSwipeBack?.();
     else if (msg.type === "input") stream.current?.write(utf8Encode(msg.data));
     else if (msg.type === "size") {
-      setFitSize({ cols: msg.cols, rows: msg.rows });
+      const prev = fitRef.current;
+      if (prev && prev.cols === msg.cols && prev.rows === msg.rows) return;
+      fitRef.current = { cols: msg.cols, rows: msg.rows };
+      setFitSize(fitRef.current);
       if (mode === "fit") rememberFitSize({ cols: msg.cols, rows: msg.rows });
       if (mode === "fit") stream.current?.resize(msg.cols, msg.rows);
     }
@@ -166,6 +188,7 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
   return (
     <View style={styles.wrap}>
       <WebView
+        key={webKey}
         ref={web}
         source={{ html: TERMINAL_HTML }}
         originWhitelist={["*"]}
@@ -177,7 +200,8 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
         textZoom={100}
         keyboardDisplayRequiresUserAction
         hideKeyboardAccessoryView
-        onContentProcessDidTerminate={() => setReady(false)}
+        onContentProcessDidTerminate={rendererGone}
+        onRenderProcessGone={rendererGone}
       />
       {(!conn || ended) && (
         <View style={styles.notice} pointerEvents="none">

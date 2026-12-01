@@ -1,7 +1,8 @@
 // Every machine the phone knows, each over its own connection, merged into one
 // list of sessions. A terminal that one machine reaches directly and another
 // reaches through `hc machine add` (as `vps/t3`) appears once, keyed by the
-// owning core's id; the direct connection wins.
+// owning core's id; a connected route wins, then the direct one. A machine
+// keeps its last known sessions and name while it reconnects.
 import { fromBase64, utf8Decode } from "./bytes";
 import { HcConnection, type Transport } from "./connection";
 import type { CoreInfo, HcEvent, ListResult, MachineView, Terminal } from "./types";
@@ -77,12 +78,15 @@ class Link {
   state: LinkView["state"] = "connecting";
   error?: string;
   conn?: HcConnection;
+  /** The core as last seen, kept while the link reconnects. */
+  core?: CoreInfo;
   terminals = new Map<string, Terminal>();
   machines: MachineView[] = [];
   private retryMs = 2000;
   private timer?: ReturnType<typeof setTimeout>;
   private stopped = false;
   private refreshing = false;
+  private opening = false;
 
   constructor(
     readonly config: MachineConfig,
@@ -96,7 +100,7 @@ class Link {
       config: this.config,
       state: this.state,
       error: this.error,
-      core: this.conn?.hello.core,
+      core: this.core,
       version: this.conn?.hello.version,
       machines: this.machines,
     };
@@ -104,15 +108,22 @@ class Link {
 
   async connect() {
     clearTimeout(this.timer);
-    if (this.stopped || (this.conn && !this.conn.isClosed)) return;
+    if (this.stopped || this.opening || (this.conn && !this.conn.isClosed)) return;
+    this.opening = true;
     this.state = "connecting";
     this.error = undefined;
     this.changed();
+    let conn: HcConnection | undefined;
     try {
-      const conn = await HcConnection.open(await this.open(this.config));
+      conn = await HcConnection.open(await this.open(this.config));
       if (this.stopped) return conn.close();
+      const mine = conn;
       this.conn = conn;
-      conn.onClose((reason) => this.lost(reason));
+      this.core = conn.hello.core;
+      // Until the attempt ends, a failure is its own to report, once.
+      conn.onClose((reason) => {
+        if (this.conn === mine && this.state === "connected") this.lost(reason);
+      });
       // Subscribe before reading, so nothing falls between the two.
       const sub = await conn.subscribe(
         {},
@@ -126,12 +137,16 @@ class Link {
       );
       this.reset(sub.terminals);
       await this.refreshMachines();
+      if (this.conn !== conn || conn.isClosed) throw new Error("connection closed");
       this.state = "connected";
       this.retryMs = 2000;
       this.changed();
       this.docChanged(this, undefined);
     } catch (e) {
+      conn?.close();
       this.lost(e instanceof Error ? e.message : String(e));
+    } finally {
+      this.opening = false;
     }
   }
 
@@ -160,7 +175,6 @@ class Link {
 
   private lost(reason: string) {
     this.conn = undefined;
-    this.terminals.clear();
     this.state = "offline";
     this.error = reason;
     this.changed();
@@ -302,32 +316,32 @@ export class Fleet {
 
   snapshot(): FleetSnapshot {
     if (this.cached) return this.cached;
-    const sessions = new Map<string, Session>();
+    const sessions = new Map<string, { session: Session; rank: number }>();
     for (const link of this.links.values()) {
-      if (!link.conn) continue;
+      if (!link.core) continue;
       for (const t of link.terminals.values()) {
-        const s = this.session(link, t);
+        const s = this.session(link, link.core, t);
+        const rank = routeRank(link, !s.address.includes("/"));
         const prev = sessions.get(s.key);
-        if (!prev || (prev.address.includes("/") && !s.address.includes("/"))) sessions.set(s.key, s);
+        if (!prev || rank > prev.rank) sessions.set(s.key, { session: s, rank });
       }
     }
     this.cached = {
       links: [...this.links.values()].map((l) => l.view()),
-      sessions: [...sessions.values()],
+      sessions: [...sessions.values()].map((x) => x.session),
       docs: Object.fromEntries(this.docs),
     };
     return this.cached;
   }
 
-  /** The connection and address to reach a session, preferring a direct link. */
+  /** The connection and address to reach a session; null while its machine is not connected. */
   route(key: string): { conn: HcConnection; address: string; session: Session } | null {
     const session = this.snapshot().sessions.find((s) => s.key === key);
     const conn = session && this.links.get(session.linkId)?.conn;
     return session && conn ? { conn, address: session.address, session } : null;
   }
 
-  private session(link: Link, t: Terminal): Session {
-    const core = link.conn!.hello.core;
+  private session(link: Link, core: CoreInfo, t: Terminal): Session {
     const slash = t.address.indexOf("/");
     if (slash < 0) {
       return {
@@ -360,22 +374,27 @@ export class Fleet {
     return `${via?.id ?? ownerId}:${address.slice(slash + 1)}`;
   }
 
-  /** Every machine a session can start on, each once, preferring a direct line. */
+  /**
+   * Every machine the phone has reached, directly or through another, each once,
+   * preferring a connected line, then a direct one. Calls through a line that is
+   * not connected fail.
+   */
   targets(): Target[] {
-    const out = new Map<string, Target>();
+    const out = new Map<string, { target: Target; rank: number }>();
+    const offer = (link: Link, target: Target) => {
+      const rank = routeRank(link, !target.on);
+      const prev = out.get(target.coreId);
+      if (!prev || rank > prev.rank) out.set(target.coreId, { target, rank });
+    };
     for (const link of this.links.values()) {
-      const core = link.conn?.hello.core;
+      const core = link.core;
       if (!core) continue;
-      out.set(core.id, { coreId: core.id, label: core.name, linkId: link.config.id });
-    }
-    for (const link of this.links.values()) {
-      if (!link.conn) continue;
+      offer(link, { coreId: core.id, label: core.name, linkId: link.config.id });
       for (const m of link.machines) {
-        if (m.state !== "connected" || out.has(m.id)) continue;
-        out.set(m.id, { coreId: m.id, label: m.host || m.name, linkId: link.config.id, on: m.name });
+        if (m.state === "connected") offer(link, { coreId: m.id, label: m.host || m.name, linkId: link.config.id, on: m.name });
       }
     }
-    return [...out.values()].sort((a, b) => a.label.localeCompare(b.label));
+    return [...out.values()].map((x) => x.target).sort((a, b) => a.label.localeCompare(b.label));
   }
 
   /** Start a session; resolves to its key once the core has it. */
@@ -446,3 +465,6 @@ export class Fleet {
     for (const l of this.listeners) l();
   }
 }
+
+/** Which of two routes to the same terminal or machine wins: connected first, then direct. */
+const routeRank = (link: Link, direct: boolean) => (link.state === "connected" ? 2 : 0) + (direct ? 1 : 0);

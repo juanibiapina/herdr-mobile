@@ -17,8 +17,9 @@ export default function SessionScreen() {
   const { key } = useLocalSearchParams<{ key: string }>();
   useFleet();
   const settings = useSettings();
-  const route = fleet.route(key);
-  const session = route?.session;
+  // The session stays while its machine reconnects; only the connection comes and goes.
+  const session = fleet.snapshot().sessions.find((s) => s.key === key);
+  const conn = fleet.route(key)?.conn ?? null;
   const t = session?.terminal;
   const live = t?.state === "live";
   const [view, setView] = useState<TerminalMode>(settings.defaultMode);
@@ -70,11 +71,11 @@ export default function SessionScreen() {
           unstable_headerRightItems: () => [{ type: "custom", element: actionsButton, hidesSharedBackground: true }],
         }}
       />
-      {t && route ? (
+      {t && session ? (
         <TerminalView
           ref={terminal}
-          conn={route.conn}
-          address={route.address}
+          conn={conn}
+          address={session.address}
           cols={t.cols}
           rows={t.rows}
           pid={t.pid}
@@ -88,8 +89,8 @@ export default function SessionScreen() {
           <Text style={styles.muted}>{reachable ? "This session has ended." : "Reconnecting…"}</Text>
         </View>
       )}
-      {live && route ? (
-        <TerminalInput ref={input} sessionKey={key} route={route} terminal={terminal} keyboardHeight={keyboard} />
+      {live && session ? (
+        <TerminalInput ref={input} sessionKey={key} conn={conn} address={session.address} terminal={terminal} keyboardHeight={keyboard} />
       ) : (
         <View style={{ height: Math.max(insets.bottom, space.sm) }} />
       )}

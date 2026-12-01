@@ -21,14 +21,16 @@ export type TerminalInputHandle = { openKeyboard(): void };
 type Props = {
   /** Resets typing state when it changes. */
   sessionKey: string;
-  route: { conn: HcConnection; address: string };
+  /** Null while the session's machine reconnects. */
+  conn: HcConnection | null;
+  address: string;
   terminal: RefObject<TerminalHandle | null>;
   keyboardHeight: number;
 };
 
 const NAMED: Record<string, string> = { " ": "space", "\x7f": "backspace", "\r": "enter" };
 
-export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function TerminalInput({ sessionKey, route, terminal, keyboardHeight }, ref) {
+export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function TerminalInput({ sessionKey, conn, address, terminal, keyboardHeight }, ref) {
   const settings = useSettings();
   const insets = useSafeAreaInsets();
   const message = settings.inputMode === "message";
@@ -42,7 +44,8 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const pendingSend = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fail = (e: unknown) => Alert.alert("Could not reach it", e instanceof Error ? e.message : String(e));
-  const call = (method: string, params: object) => route.conn.call(method, { terminal: route.address, ...params });
+  const call = (method: string, params: object) =>
+    conn ? conn.call(method, { terminal: address, ...params }) : Promise.reject(new Error("This session's machine is not connected"));
 
   const resetMirror = () => {
     mirror.current = "";

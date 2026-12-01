@@ -193,7 +193,7 @@ export default class Spaces extends View {
       if (folded) return [head];
       const rows = mine.length
         ? this.ordered(mine, terms).map((r) => this.row(r, t, color[r.s.id]))
-        : [div().px(16).py(10).text_size(14).text_color(t.dim).child(connected ? "No spaces. Tap + to start one." : "Not connected.")];
+        : [div().px(16).py(10).text_size(14).text_color(t.dim).child(connected ? "No spaces. Tap + to start one." : machine?.state === "connecting" ? "Connecting…" : "Not connected.")];
       return [head, ...rows];
     });
     return v_flex().size_full().bg(t.background).overflow_y_scroll().pb(24)

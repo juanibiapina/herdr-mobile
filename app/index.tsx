@@ -3,6 +3,7 @@
 import { Stack } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { useDefinition } from "../src/definition/controller";
+import { useMachines } from "../src/fleet-store";
 import { validateLayout, type Screen } from "../src/definition/layout";
 import { SHIPPED_DEFINITION } from "../src/definition/controller";
 import { useAppData } from "../src/mods/app-data";
@@ -41,6 +42,10 @@ export default function Root() {
   const layout = def.layouts[def.settings.layout] ?? def.layouts.main ?? SHIPPED_MAIN;
   const root = layout.root;
   const activeId = useActiveTab(root.type === "tabs" ? root.id : "");
+  // Until the saved machines are read, mods would see none and say to add one.
+  const { loaded } = useMachines();
+
+  if (!loaded) return <View style={[styles.screen, { backgroundColor: t.background }]} />;
 
   if (root.type !== "tabs") {
     return (
