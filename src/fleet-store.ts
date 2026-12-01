@@ -12,7 +12,7 @@ const listeners = new Set<() => void>();
 
 export async function startFleet() {
   if (loaded) return;
-  machines = await loadMachines();
+  machines = await loadMachines().catch(() => []);
   loaded = true;
   fleet.setMachines(machines);
   listeners.forEach((l) => l());
