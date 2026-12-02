@@ -21,9 +21,10 @@
 (function () {
   var post = function (msg) { window.ReactNativeWebView.postMessage(JSON.stringify(msg)); };
   var el = document.getElementById("term");
+  var fontFamily = "'Droid Sans Mono', NerdSymbols, monospace";
   var term = new Terminal({
     fontSize: 12,
-    fontFamily: "'Droid Sans Mono', NerdSymbols, monospace",
+    fontFamily: "'Droid Sans Mono', monospace",
     scrollback: 5000,
     disableStdin: true,
     cursorBlink: false,
@@ -293,10 +294,11 @@
     },
   };
 
-  // Measure again once the icon font is in, so cells keep their width.
-  if (document.fonts && document.fonts.load) {
-    document.fonts.load("12px NerdSymbols").then(function () { term.options.fontFamily = term.options.fontFamily; layout(); });
-  }
+  // xterm measures cells only when the font changes: the icon font joins once
+  // loaded, so a fit never uses the size measured before it and leaves empty rows.
+  function useIconFont() { term.options.fontFamily = fontFamily; layout(); }
+  if (document.fonts && document.fonts.load) document.fonts.load("12px NerdSymbols").then(useIconFont, useIconFont);
+  else useIconFont();
 
   window.addEventListener("resize", layout);
   post({ type: "ready" });
