@@ -81,7 +81,7 @@ export function Zoomable({ style, children }: { style?: any; children: ReactNode
     numberOfTaps: 2,
     onActivate: (e) => {
       "worklet";
-      if (scale.get() > 1.01) {
+      if (zoomed.get()) {
         scale.set(withSpring(1, SETTLE));
         x.set(withSpring(0, SETTLE));
         y.set(withSpring(0, SETTLE));

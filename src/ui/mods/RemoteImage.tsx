@@ -11,7 +11,7 @@ import { machineTarget } from "../../mods/host";
 
 const dir = new Directory(Paths.cache, "remote-images");
 
-export type RemoteImageError = { missing: boolean; message: string };
+type RemoteImageError = { missing: boolean; message: string };
 
 const loading = new Map<string, Promise<string | null>>();
 
