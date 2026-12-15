@@ -213,7 +213,9 @@ Rules:
 ### UI: `herdr-ui`
 
 Elements: `div()` (a column), `v_flex()`, `h_flex()` (a row), `svg(path)` (an
-SVG drawn in the text color), `image(path)` (an SVG or PNG as it is),
+SVG drawn in the text color), `image(path)` (an SVG or PNG as it is;
+`image(path, { on })` draws a picture by its absolute path on machine `on`,
+with `.on_error()` when it can't),
 `icon(name)` (Ionicons), `input(id)` (a text field). Builders chain:
 `.w() .h() .size() .size_full() .w_full() .flex_1() .flex_none() .min_w()
 .max_w() .gap() .p() .px() .py() .pt() .m() .mx() .items_center()
@@ -223,7 +225,8 @@ SVG drawn in the text color), `image(path)` (an SVG or PNG as it is),
 .child() .children() .when() .id()`; touch: `.on_click()`,
 `.on_long_press()`, `.swipe("right", { label, color, action })`; scrolling:
 `.overflow_y_scroll()`, `.on_refresh()`; inputs: `.placeholder()`, `.value()`,
-`.autofocus()`, `.multiline()`, `.on_change((e) => e.text)`, `.on_submit()`.
+`.autofocus()`, `.multiline()`, `.on_change((e) => e.text)`, `.on_submit()`;
+zoom: `.zoomable()` (pinch, drag and double tap on a box).
 A method that doesn't exist says so by name. The full list is
 `herdr-ui.d.ts`; desktop-only ones (hover, mouse buttons, focus, keys) aren't
 there.

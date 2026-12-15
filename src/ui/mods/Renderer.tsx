@@ -5,7 +5,9 @@ import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type TextStyle, type ViewStyle } from "react-native";
 import type { UIElement, UINode } from "../../mods/description";
 import { Asset } from "./Asset";
+import { RemoteImage } from "./RemoteImage";
 import { Swipe } from "./Swipe";
+import { Zoomable } from "./Zoomable";
 
 const TEXT_KEYS = new Set(["color", "fontSize", "fontWeight", "fontFamily", "fontStyle", "textDecorationLine", "lineHeight", "textAlign"]);
 // In a scroll view these lay out the content, not the frame.
@@ -68,6 +70,10 @@ const Node = memo(function Node({ n, ctx }: { n: UINode; ctx: Ctx }) {
     );
   }
   const { view, text } = split(n.s);
+  if (n.t === "img" && n.machine) {
+    const error = n.on?.error;
+    return <RemoteImage machine={n.machine} path={n.path!} style={view} onError={error !== undefined ? (e) => ctx.fire(error, e) : undefined} />;
+  }
   if (n.t === "svg" || n.t === "img") {
     const el = <Asset path={n.path!} tint={n.t === "svg" ? ((text.color ?? ctx.text.color) as string) : undefined} size={text.fontSize ?? 16} style={view} />;
     return n.spin ? <Spin ms={n.spin}>{el}</Spin> : el;
@@ -110,6 +116,8 @@ const Node = memo(function Node({ n, ctx }: { n: UINode; ctx: Ctx }) {
         {kids}
       </Pressable>
     );
+  } else if (n.zoomable) {
+    el = <Zoomable style={view}>{kids}</Zoomable>;
   } else {
     el = <View style={view}>{kids}</View>;
   }
