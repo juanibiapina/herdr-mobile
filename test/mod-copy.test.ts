@@ -1,5 +1,6 @@
 // A mod copy end to end: the real runtime (src/mods/runtime) in the
 // WebAssembly engine, driven the way the app drives it.
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { ModCopy, type CopyHost, type CopyState, type ModData } from "../src/mods/copy";
 import type { UIElement, UINode } from "../src/mods/description";
@@ -84,6 +85,33 @@ test("a mod draws from its props and the app's data", async () => {
   const root = m.copy.current.description as UIElement;
   expect(root).toMatchObject({ t: "b", s: { flexDirection: "row", gap: 4, backgroundColor: "#000" } });
   expect(find(root, "count")).toMatchObject({ key: "plus" });
+});
+
+test("Spaces shows a worktree once when two spaces share its main checkout", async () => {
+  const spaces = [
+    { id: "main-a", name: "Main first", folder: "/repo" },
+    { id: "main-b", name: "Main second", folder: "/repo" },
+    { id: "linked", name: "Feature space", folder: "/feature" },
+    { id: "orphan", name: "Standalone space", folder: "/standalone" },
+  ].map((s) => ({ ...s, machine: "desktop", tabs: [] }));
+  const m = setup(readFileSync(new URL("../src/definition/defaults/mods/spaces/main.js", import.meta.url), "utf8"), {
+    data: { spaces, machines: [{ name: "desktop", state: "connected" }] },
+    calls: {
+      exec: (_cmd, _args, { cwd }) => ({
+        code: 0,
+        stdout: `# branch.head ${cwd === "/repo" ? "main" : "feature-checkout"}\n@@\n${cwd}\n${cwd === "/standalone" ? "/other" : "/repo"}/.git\n`,
+      }),
+    },
+  });
+  try {
+    expect(await m.start()).toBe(true);
+    const rendered = await until(() => m.text.includes("feature-checkout") && m.text);
+    expect(rendered.match(/Main first|Main second|Feature space|Standalone space/g)).toEqual([
+      "Main first", "Feature space", "Main second", "Standalone space",
+    ]);
+  } finally {
+    await m.copy.close();
+  }
 });
 
 test("a tap runs the mod's callback and draws again", async () => {

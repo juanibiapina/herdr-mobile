@@ -123,13 +123,20 @@ export default class Spaces extends View {
   // Spaces in order, each worktree space under its main checkout's.
   ordered(list, terms) {
     const rows = list.map((s) => ({ s, g: this.git[this.key(s, terms)] ?? null }));
-    const mains = new Set(rows.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));
-    const nested = (r) => r.g?.linked && mains.has(r.g.repo);
+    const firstMain = new Map();
+    for (const r of rows) {
+      if (r.g && !r.g.linked && !firstMain.has(r.g.repo)) firstMain.set(r.g.repo, r);
+    }
+    const nested = (r) => r.g?.linked && firstMain.has(r.g.repo);
     const out = [];
     for (const r of rows) {
       if (nested(r)) continue;
       out.push({ ...r, tree: false });
-      if (r.g && !r.g.linked) for (const k of rows.filter((x) => nested(x) && x.g.repo === r.g.repo)) out.push({ ...k, tree: true });
+      if (r.g && firstMain.get(r.g.repo) === r) {
+        for (const k of rows) {
+          if (k.g?.linked && k.g.repo === r.g.repo) out.push({ ...k, tree: true });
+        }
+      }
     }
     return out;
   }
