@@ -32,7 +32,7 @@ export const commandContext: CommandContext = {
 export const run = (name: string, args: Record<string, unknown> = {}) => runCommand(commandContext, name, args);
 
 /** A machine by name; without one, the definition machine. */
-function target(on: unknown): Target {
+export function machineTarget(on: unknown): Target {
   if (typeof on === "string" && on) {
     const t = fleet.targets().find((x) => x.label === on);
     if (!t) throw new Error(`${on} is not connected`);
@@ -51,22 +51,22 @@ export async function hostCall(name: string, args: any[]): Promise<unknown> {
       return run(String(args[0]), args[1] ?? {});
     case "exec": {
       const [cmd, argv = [], opts = {}] = args;
-      const r = await fleet.exec(target(opts.on), [String(cmd), ...argv.map(String)], opts.cwd);
+      const r = await fleet.exec(machineTarget(opts.on), [String(cmd), ...argv.map(String)], opts.cwd);
       return { code: r.code, stdout: r.stdout, stderr: r.stderr };
     }
     case "readTextFile": {
       const [path, opts = {}] = args;
-      const r = await fleet.call<{ text: string }>(target(opts.on), "file.read", { path: String(path) });
+      const r = await fleet.call<{ text: string }>(machineTarget(opts.on), "file.read", { path: String(path) });
       return r.text;
     }
     case "writeTextFile": {
       const [path, text, opts = {}] = args;
-      await fleet.call(target(opts.on), "file.write", { path: String(path), data: toBase64(utf8Encode(String(text))) });
+      await fleet.call(machineTarget(opts.on), "file.write", { path: String(path), data: toBase64(utf8Encode(String(text))) });
       return null;
     }
     case "knownAgents": {
       const [opts = {}] = args;
-      const r = await fleet.exec(target(opts.on), ["sh", "-c", probe(KNOWN_AGENTS.map((a) => a.run[0]))]);
+      const r = await fleet.exec(machineTarget(opts.on), ["sh", "-c", probe(KNOWN_AGENTS.map((a) => a.run[0]))]);
       const installed = new Set(r.stdout.split("\n").filter(Boolean));
       return KNOWN_AGENTS.map((a) => ({ ...a, installed: installed.has(a.run[0]) })).sort((a, b) => Number(b.installed) - Number(a.installed));
     }

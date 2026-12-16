@@ -7,7 +7,7 @@ export class El {
     this._t = t; // "b" box, "svg", "img", "icon", "input"
     this._style = null; // React Native names
     this._extra = x ?? null; // what isn't style: path, name, lines, scroll, spin, key...
-    this._handlers = null; // click, long_press, refresh, change, submit
+    this._handlers = null; // click, long_press, refresh, change, submit, error
     this._swipe = null;
     this._kids = null;
   }
@@ -139,6 +139,10 @@ export class El {
 
   // Motion
   spin(ms = 900) { return this._x("spin", ms); }
+  zoomable() { return this._x("zoomable", true); }
+
+  // Images from another machine (image(path, { on }))
+  on_error(fn) { return this._h("error", fn); }
 
   // Inputs
   placeholder(text) { return this._x("placeholder", String(text)); }
@@ -166,8 +170,8 @@ export const v_flex = () => new El("b")._s("flexDirection", "column");
 export const h_flex = () => new El("b")._s("flexDirection", "row");
 /** An SVG file in the home, drawn in the text color. */
 export const svg = (path) => new El("svg", { path: String(path) });
-/** An image file in the home (SVG or PNG), drawn as it is. */
-export const image = (path) => new El("img", { path: String(path) });
+/** An image file in the home (SVG or PNG), drawn as it is; with { on }, an absolute path on that machine. */
+export const image = (path, options) => new El("img", options?.on ? { path: String(path), machine: String(options.on) } : { path: String(path) });
 /** An Ionicons glyph by name. */
 export const icon = (name) => new El("icon", { name: String(name) });
 /** A text field. Its text stays on the phone: `.on_change` reports it, `.value` replaces it. */

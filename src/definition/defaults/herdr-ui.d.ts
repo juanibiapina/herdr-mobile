@@ -125,6 +125,11 @@ export declare class El {
 
   /** Turns once every ms (a spinner icon), drawn natively. */
   spin(ms?: number): this;
+  /** Pinch to zoom its children from 1× to 8×, drag while zoomed, double tap for 2.5× and back. At 1× a horizontal swipe reaches the screen around it. */
+  zoomable(): this;
+
+  /** image(path, { on }) couldn't draw: missing is true when the file isn't there. */
+  on_error(f: (event: { missing: boolean; message: string }, cx: Cx) => void): this;
 
   // Inputs (input())
   placeholder(text: string): this;
@@ -141,8 +146,8 @@ export declare function v_flex(): El;
 export declare function h_flex(): El;
 /** An SVG file in the home (icons/ui/plus.svg, mods/<name>/logo.svg), drawn in the text color. */
 export declare function svg(path: string): El;
-/** An image file in the home (SVG or PNG), drawn as it is. */
-export declare function image(path: string): El;
+/** An image file in the home (SVG or PNG), drawn as it is. With `on`, an absolute path on that machine (PNG, JPEG, GIF, WebP), copied to the phone once per content; give it a size. */
+export declare function image(path: string, options?: { on: string }): El;
 /** An Ionicons glyph by name (https://ionic.io/ionicons). */
 export declare function icon(name: string): El;
 /** A text field. */

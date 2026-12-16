@@ -1,6 +1,6 @@
 // What a mod's render returns, as the app receives it (serialize() in
 // src/mods/runtime/herdr.js). Strings are text.
-export type Handler = "click" | "long_press" | "refresh" | "change" | "submit";
+export type Handler = "click" | "long_press" | "refresh" | "change" | "submit" | "error";
 
 export type UIElement = {
   t: "b" | "svg" | "img" | "icon" | "input";
@@ -12,6 +12,9 @@ export type UIElement = {
   scroll?: "x" | "y";
   spin?: number;
   path?: string;
+  /** image(path, { on }): the machine whose absolute path this is. */
+  machine?: string;
+  zoomable?: boolean;
   name?: string;
   placeholder?: string;
   value?: string;
