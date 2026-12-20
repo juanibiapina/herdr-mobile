@@ -52,6 +52,8 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Set at once, so a second press before the next render can't start a second pick.
+  const picking = useRef(false);
   const [choosing, setChoosing] = useState(false);
   const capture = useRef<TextInput>(null);
   const mirror = useRef("");
@@ -166,6 +168,8 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   // in one message after the composer's draft, which the agent reads as the
   // question. `pick` returns null when there is nothing to send.
   const sendPhotos = async (pick: () => Promise<ImagePicker.ImagePickerResult | null>) => {
+    if (picking.current) return;
+    picking.current = true;
     setChoosing(false);
     setBusy(true);
     const session = sessionKey;
@@ -192,6 +196,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     } catch (e) {
       fail(e);
     } finally {
+      picking.current = false;
       setBusy(false);
     }
   };
