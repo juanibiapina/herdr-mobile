@@ -166,7 +166,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   // in one message after the composer's draft, which the agent reads as the
   // question. `pick` returns null when there is nothing to send.
   const sendPhotos = async (pick: () => Promise<ImagePicker.ImagePickerResult | null>) => {
-    if (busy) return;
+    setChoosing(false);
     setBusy(true);
     const session = sessionKey;
     const stillHere = () => {
@@ -189,13 +189,15 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
       const draft = latest.current.trim();
       const list = paths.length === 1 ? `Photo from my phone: ${paths[0]}` : `Photos from my phone:\n${paths.join("\n")}`;
       await send(`${draft ? `${draft}\n\n` : ""}${list}`);
+    } catch (e) {
+      fail(e);
     } finally {
       setBusy(false);
     }
   };
 
   const takePhoto = () =>
-    sendPhotos(async () => {
+    void sendPhotos(async () => {
       const allowed = await ImagePicker.requestCameraPermissionsAsync();
       if (!allowed.granted) {
         Alert.alert("No camera", "Allow Herdr to use the camera in the phone's settings.");
@@ -206,14 +208,9 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
 
   // The system photo picker needs no media permission.
   const pickPhotos = () =>
-    sendPhotos(() =>
+    void sendPhotos(() =>
       ImagePicker.launchImageLibraryAsync({ ...PHOTO, allowsMultipleSelection: true, selectionLimit: 10, orderedSelection: true }),
     );
-
-  const choose = (go: () => Promise<void>) => () => {
-    setChoosing(false);
-    void go().catch(fail);
-  };
 
   // Enter types a newline, and a lone newline the user typed sends. Dictation
   // apps paste line breaks as Enter too, but right after or right before a burst
@@ -307,8 +304,8 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
         </View>
       )}
       <Sheet visible={choosing} onClose={() => setChoosing(false)}>
-        <SheetAction label="Take a photo" onPress={choose(takePhoto)} />
-        <SheetAction label="Choose from the gallery" detail="Up to 10 photos" onPress={choose(pickPhotos)} />
+        <SheetAction label="Take a photo" onPress={takePhoto} />
+        <SheetAction label="Choose from the gallery" detail="Up to 10 photos" onPress={pickPhotos} />
       </Sheet>
     </>
   );
