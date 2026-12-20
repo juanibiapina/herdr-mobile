@@ -13,6 +13,7 @@ import { utf8Encode } from "../hc/bytes";
 import { fleet } from "../fleet-store";
 import { HcError } from "../hc/connection";
 import { updateSettings, useSettings } from "../settings";
+import { Sheet, SheetAction } from "../ui/Sheet";
 import { colors, fonts, radius, space } from "../ui/theme";
 import { KEY_BAR, keyBytes } from "./keys";
 import type { TerminalHandle } from "./TerminalView";
@@ -50,7 +51,8 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const [ctrl, setCtrl] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const [busy, setBusy] = useState<"camera" | "library" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const capture = useRef<TextInput>(null);
   const mirror = useRef("");
   const latest = useRef("");
@@ -163,9 +165,9 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   // Photos go straight to the agent: put beside its terminal, their paths sent
   // in one message after the composer's draft, which the agent reads as the
   // question. `pick` returns null when there is nothing to send.
-  const sendPhotos = async (kind: "camera" | "library", pick: () => Promise<ImagePicker.ImagePickerResult | null>) => {
+  const sendPhotos = async (pick: () => Promise<ImagePicker.ImagePickerResult | null>) => {
     if (busy) return;
-    setBusy(kind);
+    setBusy(true);
     const session = sessionKey;
     const stillHere = () => {
       if (current.current !== session) throw new Error("You left the session before the photo was sent");
@@ -188,12 +190,12 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
       const list = paths.length === 1 ? `Photo from my phone: ${paths[0]}` : `Photos from my phone:\n${paths.join("\n")}`;
       await send(`${draft ? `${draft}\n\n` : ""}${list}`);
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
   const takePhoto = () =>
-    sendPhotos("camera", async () => {
+    sendPhotos(async () => {
       const allowed = await ImagePicker.requestCameraPermissionsAsync();
       if (!allowed.granted) {
         Alert.alert("No camera", "Allow Herdr to use the camera in the phone's settings.");
@@ -204,9 +206,14 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
 
   // The system photo picker needs no media permission.
   const pickPhotos = () =>
-    sendPhotos("library", () =>
+    sendPhotos(() =>
       ImagePicker.launchImageLibraryAsync({ ...PHOTO, allowsMultipleSelection: true, selectionLimit: 10, orderedSelection: true }),
     );
+
+  const choose = (go: () => Promise<void>) => () => {
+    setChoosing(false);
+    void go().catch(fail);
+  };
 
   // Enter types a newline, and a lone newline the user typed sends. Dictation
   // apps paste line breaks as Enter too, but right after or right before a burst
@@ -255,8 +262,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
         ) : (
           !message && <Key label="keyboard" onPress={openKeyboard} />
         )}
-        <Key label="" icon={busy === "camera" ? "hourglass-outline" : "camera-outline"} accessibilityLabel="Take a photo for the agent" onPress={() => void takePhoto().catch(fail)} />
-        <Key label="" icon={busy === "library" ? "hourglass-outline" : "images-outline"} accessibilityLabel="Pick photos for the agent" onPress={() => void pickPhotos().catch(fail)} />
+        <Key label="" icon={busy ? "hourglass-outline" : "camera-outline"} accessibilityLabel="Send photos to the agent" onPress={() => !busy && setChoosing(true)} />
         <Key label="ctrl" active={ctrl} onPress={() => setCtrl((c) => !c)} />
         {KEY_BAR.map((k) => (
           <Key key={k.label} label={k.label} onPress={() => pressKey(k.key)} />
@@ -300,6 +306,10 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
           />
         </View>
       )}
+      <Sheet visible={choosing} onClose={() => setChoosing(false)}>
+        <SheetAction label="Take a photo" onPress={choose(takePhoto)} />
+        <SheetAction label="Choose from the gallery" detail="Up to 10 photos" onPress={choose(pickPhotos)} />
+      </Sheet>
     </>
   );
 });

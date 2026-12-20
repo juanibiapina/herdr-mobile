@@ -33,7 +33,7 @@ Then add each machine in Settings → Machines.
 **Spaces** shows your spaces on every machine. **Agents** shows every agent, the ones that need you first.
 Tap an agent to open its terminal.
 
-The camera key under a terminal takes a photo and sends it to the agent at once, after any message you were writing, which it reads as your question. The photo is saved on the agent's machine, beside its terminal, and goes away with the terminal. The gallery key next to it sends photos already on the phone the same way, up to 10 at a time, in the order you pick them.
+The camera key under a terminal asks whether to take a photo or choose up to 10 from the gallery, then sends them to the agent at once, after any message you were writing, which it reads as your question. Gallery photos go in the order you pick them. The photos are saved on the agent's machine, beside its terminal, and go away with the terminal.
 
 ## Make it yours
 
