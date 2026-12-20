@@ -30,7 +30,6 @@ type Props = {
 
 const NAMED: Record<string, string> = { " ": "space", "\x7f": "backspace", "\r": "enter" };
 
-// The base64 data is always JPEG, whatever the source format.
 const PHOTO = { mediaTypes: ["images"], quality: 0.6, base64: true, exif: false } satisfies ImagePicker.ImagePickerOptions;
 
 // Resolves once the app is in front again. Coming back from the camera or the
@@ -179,7 +178,8 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
       const paths: string[] = [];
       for (const data of jpegs) {
         stillHere();
-        // A line that died while the picker was open drops under the put; send it again on the new one.
+        // The base64 data is always JPEG, whatever the source format. A line that
+        // died while the picker was open drops under the put; send it again on the new one.
         const { path } = await call("terminal.put", { name: "photo.jpg", data }, { timeoutMs: 120_000, retry: true });
         paths.push(path);
       }
