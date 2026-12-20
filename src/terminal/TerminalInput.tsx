@@ -1,8 +1,8 @@
 // Everything that types into a terminal: the key bar, direct typing through a
 // hidden field, the message composer, and photos from the camera or the phone's
-// gallery. Raw bytes go
-// on the attach stream (instant, and hc's "someone is typing" hold doesn't apply
-// to them); before it is attached, keys and text go through hc instead.
+// gallery. Raw bytes go on the attach stream (instant, and hc's "someone is
+// typing" hold doesn't apply to them); before it is attached, keys and text go
+// through hc instead.
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Clipboard from "expo-clipboard";
 import * as ImagePicker from "expo-image-picker";
@@ -30,9 +30,13 @@ type Props = {
 
 const NAMED: Record<string, string> = { " ": "space", "\x7f": "backspace", "\r": "enter" };
 
-// Resolves once the app is in front again. Coming back from the camera, the
-// layout probes the line; a photo put queued ahead of that probe would hold its
-// answer back past the probe's timeout and the line would be closed.
+// The base64 data is always JPEG, whatever the source format.
+const PHOTO = { mediaTypes: ["images"], quality: 0.6, base64: true, exif: false } satisfies ImagePicker.ImagePickerOptions;
+
+// Resolves once the app is in front again. Coming back from the camera or the
+// photo picker, the layout probes the line; a photo put queued ahead of that
+// probe would hold its answer back past the probe's timeout and the line would
+// be closed.
 const inFront = () =>
   AppState.currentState === "active"
     ? Promise.resolve()
@@ -169,7 +173,6 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     };
     try {
       const picked = await pick();
-      // The base64 data is always JPEG, whatever the source format.
       const jpegs = (picked?.assets ?? []).flatMap((a) => (a.base64 ? [a.base64] : []));
       if (!jpegs.length) return;
       await inFront();
@@ -196,13 +199,13 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
         Alert.alert("No camera", "Allow Herdr to use the camera in the phone's settings.");
         return null;
       }
-      return ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.6, base64: true, exif: false });
+      return ImagePicker.launchCameraAsync(PHOTO);
     });
 
   // The system photo picker needs no media permission.
   const pickPhotos = () =>
     sendPhotos("library", () =>
-      ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, selectionLimit: 10, orderedSelection: true, quality: 0.6, base64: true, exif: false }),
+      ImagePicker.launchImageLibraryAsync({ ...PHOTO, allowsMultipleSelection: true, selectionLimit: 10, orderedSelection: true }),
     );
 
   // Enter types a newline, and a lone newline the user typed sends. Dictation
