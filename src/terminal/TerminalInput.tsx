@@ -1,5 +1,6 @@
 // Everything that types into a terminal: the key bar, direct typing through a
-// hidden field, the message composer, and photos from the camera. Raw bytes go
+// hidden field, the message composer, and photos from the camera or the phone's
+// gallery. Raw bytes go
 // on the attach stream (instant, and hc's "someone is typing" hold doesn't apply
 // to them); before it is attached, keys and text go through hc instead.
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -46,7 +47,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const [ctrl, setCtrl] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const [snapping, setSnapping] = useState(false);
+  const [busy, setBusy] = useState<"camera" | "library" | null>(null);
   const capture = useRef<TextInput>(null);
   const mirror = useRef("");
   const latest = useRef("");
@@ -156,32 +157,53 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     }
   };
 
-  // A photo goes straight to the agent: put beside its terminal, its
-  // path sent after the composer's draft, which the agent reads as the question.
-  const takePhoto = async () => {
-    if (snapping) return;
-    setSnapping(true);
+  // Photos go straight to the agent: put beside its terminal, their paths sent
+  // in one message after the composer's draft, which the agent reads as the
+  // question. `pick` returns null when there is nothing to send.
+  const sendPhotos = async (kind: "camera" | "library", pick: () => Promise<ImagePicker.ImagePickerResult | null>) => {
+    if (busy) return;
+    setBusy(kind);
     const session = sessionKey;
     const stillHere = () => {
       if (current.current !== session) throw new Error("You left the session before the photo was sent");
     };
     try {
-      const allowed = await ImagePicker.requestCameraPermissionsAsync();
-      if (!allowed.granted) return void Alert.alert("No camera", "Allow Herdr to use the camera in the phone's settings.");
-      const shot = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.6, base64: true, exif: false });
-      const jpeg = shot.assets?.[0]?.base64;
-      if (!jpeg) return;
+      const picked = await pick();
+      // The base64 data is always JPEG, whatever the source format.
+      const jpegs = (picked?.assets ?? []).flatMap((a) => (a.base64 ? [a.base64] : []));
+      if (!jpegs.length) return;
       await inFront();
-      stillHere();
-      // A line that died while the camera was open drops under the put; send it again on the new one.
-      const { path } = await call("terminal.put", { name: "photo.jpg", data: jpeg }, { timeoutMs: 120_000, retry: true });
+      const paths: string[] = [];
+      for (const data of jpegs) {
+        stillHere();
+        // A line that died while the picker was open drops under the put; send it again on the new one.
+        const { path } = await call("terminal.put", { name: "photo.jpg", data }, { timeoutMs: 120_000, retry: true });
+        paths.push(path);
+      }
       stillHere();
       const draft = latest.current.trim();
-      await send(`${draft ? `${draft}\n\n` : ""}Photo from my phone: ${path}`);
+      const list = paths.length === 1 ? `Photo from my phone: ${paths[0]}` : `Photos from my phone:\n${paths.join("\n")}`;
+      await send(`${draft ? `${draft}\n\n` : ""}${list}`);
     } finally {
-      setSnapping(false);
+      setBusy(null);
     }
   };
+
+  const takePhoto = () =>
+    sendPhotos("camera", async () => {
+      const allowed = await ImagePicker.requestCameraPermissionsAsync();
+      if (!allowed.granted) {
+        Alert.alert("No camera", "Allow Herdr to use the camera in the phone's settings.");
+        return null;
+      }
+      return ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.6, base64: true, exif: false });
+    });
+
+  // The system photo picker needs no media permission.
+  const pickPhotos = () =>
+    sendPhotos("library", () =>
+      ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, selectionLimit: 10, orderedSelection: true, quality: 0.6, base64: true, exif: false }),
+    );
 
   // Enter types a newline, and a lone newline the user typed sends. Dictation
   // apps paste line breaks as Enter too, but right after or right before a burst
@@ -230,7 +252,8 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
         ) : (
           !message && <Key label="keyboard" onPress={openKeyboard} />
         )}
-        <Key label="" icon={snapping ? "hourglass-outline" : "camera-outline"} accessibilityLabel="Take a photo for the agent" onPress={() => void takePhoto().catch(fail)} />
+        <Key label="" icon={busy === "camera" ? "hourglass-outline" : "camera-outline"} accessibilityLabel="Take a photo for the agent" onPress={() => void takePhoto().catch(fail)} />
+        <Key label="" icon={busy === "library" ? "hourglass-outline" : "images-outline"} accessibilityLabel="Pick photos for the agent" onPress={() => void pickPhotos().catch(fail)} />
         <Key label="ctrl" active={ctrl} onPress={() => setCtrl((c) => !c)} />
         {KEY_BAR.map((k) => (
           <Key key={k.label} label={k.label} onPress={() => pressKey(k.key)} />
