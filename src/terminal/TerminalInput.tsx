@@ -154,9 +154,11 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     let settle!: () => void;
     inFlight.current = new Promise((done) => (settle = done));
     setSending(true);
+    // Typing goes on while it sends; clear only the draft that went.
+    const sent = latest.current;
     try {
       await call("terminal.send", { text: body, force });
-      changeText("");
+      if (latest.current.startsWith(sent)) changeText(latest.current.slice(sent.length).trimStart());
     } catch (e) {
       if (!force && e instanceof HcError && /block/i.test(`${e.kind} ${e.message}`)) {
         Alert.alert("It is waiting on a question", "Typing now may answer its dialog.", [
