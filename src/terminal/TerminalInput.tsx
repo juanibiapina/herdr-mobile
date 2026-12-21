@@ -51,6 +51,9 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const [ctrl, setCtrl] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  // The send in flight, set at once: `sending` lags a render behind, and
+  // sendPhotos waits on this before reading the draft.
+  const inFlight = useRef<Promise<void> | null>(null);
   const [busy, setBusy] = useState(false);
   // Set at once, so a second press before the next render can't start a second pick.
   const picking = useRef(false);
@@ -147,7 +150,9 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const send = async (message: string, force = false) => {
     cancelPendingSend();
     const body = message.trimEnd();
-    if (!body.trim() || sending) return;
+    if (!body.trim() || inFlight.current) return;
+    let settle!: () => void;
+    inFlight.current = new Promise((done) => (settle = done));
     setSending(true);
     try {
       await call("terminal.send", { text: body, force });
@@ -160,6 +165,8 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
         ]);
       } else fail(e);
     } finally {
+      inFlight.current = null;
+      settle();
       setSending(false);
     }
   };
@@ -189,6 +196,10 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
         const { path } = await call("terminal.put", { name: "photo.jpg", data }, { timeoutMs: 120_000, retry: true });
         paths.push(path);
       }
+      // A composer send in flight clears the draft when it goes through, so read
+      // the draft after it settles. If it failed, its draft is still there and
+      // goes first, as any draft does.
+      while (inFlight.current) await inFlight.current;
       stillHere();
       const draft = latest.current.trim();
       const list = paths.length === 1 ? `Photo from my phone: ${paths[0]}` : `Photos from my phone:\n${paths.join("\n")}`;
